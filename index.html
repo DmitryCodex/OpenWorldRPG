@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenWorld RPG - Мультиплеерная Ролевая Игра</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Главное меню -->
+    <div id="main-menu" class="screen active">
+        <div class="menu-container">
+            <h1 class="game-title">🎭 OpenWorld RPG</h1>
+            <p class="subtitle">Мультиплеерная ролевая игра с ИИ-рассказчиком</p>
+            
+            <div class="quick-guide">
+                <details>
+                    <summary>📋 Как играть с друзьями?</summary>
+                    <div class="guide-content">
+                        <p><strong>Локально (один компьютер):</strong> Откройте игру в разных вкладках браузера</p>
+                        <p><strong>Онлайн (разные компьютеры):</strong></p>
+                        <ol>
+                            <li>Зарегистрируйтесь на <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> (бесплатно)</li>
+                            <li>Скопируйте Master Key из настроек</li>
+                            <li>Вставьте ключ в настройки ниже (у всех игроков!)</li>
+                            <li>Хост создаёт историю в режиме "Онлайн"</li>
+                            <li>Хост отправляет друзьям код комнаты</li>
+                            <li>Друзья нажимают "Присоединиться" → "Онлайн"</li>
+                        </ol>
+                    </div>
+                </details>
+            </div>
+            
+            <div class="api-settings">
+                <h3>⚙️ Настройки API</h3>
+                <input type="text" id="api-key" placeholder="OpenRouter API Key" />
+                <input type="text" id="model-name" placeholder="Модель (например: openai/gpt-4)" value="openai/gpt-4" />
+                
+                <div class="online-settings">
+                    <h4>🌐 Онлайн мультиплеер (опционально)</h4>
+                    <p class="hint">Для игры с друзьями через интернет, создайте бесплатный аккаунт на <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> и вставьте API ключ</p>
+                    <input type="text" id="jsonbin-key" placeholder="JSONBin.io Master Key (для онлайн)" />
+                </div>
+                
+                <button onclick="saveAPISettings()" class="btn btn-secondary">Сохранить настройки</button>
+            </div>
+            
+            <div class="menu-buttons">
+                <button onclick="showScreen('create-story')" class="btn btn-primary">🆕 Создать новую историю</button>
+                <button onclick="showScreen('stories-list')" class="btn btn-primary">📚 Мои истории</button>
+                <button onclick="showScreen('join-game')" class="btn btn-primary">🎮 Присоединиться к игре</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Создание новой истории -->
+    <div id="create-story" class="screen">
+        <div class="form-container">
+            <button onclick="showScreen('main-menu')" class="btn-back">← Назад</button>
+            <h2>📖 Создание новой истории</h2>
+            
+            <div class="form-group">
+                <label>Название истории:</label>
+                <input type="text" id="story-title" placeholder="Например: Приключения в Морровинде" />
+            </div>
+            
+            <div class="form-group">
+                <label>Сеттинг/Тема:</label>
+                <input type="text" id="story-setting" placeholder="Например: Фэнтези мир Морровинд, тёмные эльфы, магия" />
+            </div>
+            
+            <div class="form-group">
+                <label>Начало истории (или оставьте пустым для генерации ИИ):</label>
+                <textarea id="story-intro" rows="4" placeholder="Опишите начало вашей истории..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>Длина главы (сообщений до развязки):</label>
+                <input type="number" id="chapter-length" value="10" min="3" max="50" />
+            </div>
+            
+            <div class="form-group">
+                <label>Количество игроков:</label>
+                <input type="number" id="player-count" value="2" min="1" max="8" />
+            </div>
+            
+            <div class="form-group">
+                <label>Режим игры:</label>
+                <select id="game-mode" onchange="toggleOnlineSettings()">
+                    <option value="local">📂 Локальный (одна вкладка/компьютер)</option>
+                    <option value="online">🌐 Онлайн (с друзьями через интернет)</option>
+                </select>
+            </div>
+            
+            <div id="online-room-settings" class="hidden">
+                <p class="hint">После создания истории вам будет дан код комнаты для друзей</p>
+            </div>
+            
+            <div class="form-group">
+                <label>ID комнаты (для мультиплеера):</label>
+                <input type="text" id="room-id" placeholder="Введите уникальный ID или оставьте пустым" />
+            </div>
+            
+            <button onclick="createStory()" class="btn btn-primary btn-large">✨ Создать историю</button>
+        </div>
+    </div>
+
+    <!-- Список историй -->
+    <div id="stories-list" class="screen">
+        <div class="list-container">
+            <button onclick="showScreen('main-menu')" class="btn-back">← Назад</button>
+            <h2>📚 Мои истории</h2>
+            <div id="stories-container" class="stories-grid">
+                <!-- Истории будут добавлены динамически -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Присоединение к игре -->
+    <div id="join-game" class="screen">
+        <div class="form-container">
+            <button onclick="showScreen('main-menu')" class="btn-back">← Назад</button>
+            <h2>🎮 Присоединиться к игре</h2>
+            
+            <div class="join-tabs">
+                <button onclick="showJoinTab('local')" class="tab-btn active" data-tab="local">📂 Локально</button>
+                <button onclick="showJoinTab('online')" class="tab-btn" data-tab="online">🌐 Онлайн</button>
+            </div>
+            
+            <div id="join-local" class="join-tab-content">
+                <div class="form-group">
+                    <label>ID комнаты (локальный):</label>
+                    <input type="text" id="join-room-id" placeholder="Введите ID комнаты" />
+                    <p class="hint">Для локальной игры: откройте игру в другой вкладке того же браузера</p>
+                </div>
+            </div>
+            
+            <div id="join-online" class="join-tab-content hidden">
+                <div class="form-group">
+                    <label>Код онлайн комнаты:</label>
+                    <input type="text" id="join-online-code" placeholder="Вставьте код комнаты от хоста" />
+                    <p class="hint">Попросите хоста скопировать код комнаты после её создания</p>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Ваше имя:</label>
+                <input type="text" id="player-name" placeholder="Введите ваше имя" />
+            </div>
+            
+            <button onclick="joinGame()" class="btn btn-primary btn-large">🚀 Присоединиться</button>
+        </div>
+    </div>
+
+    <!-- Создание персонажа -->
+    <div id="character-creation" class="screen">
+        <div class="character-container">
+            <h2>🧙 Создание персонажа</h2>
+            
+            <div class="character-form">
+                <div class="form-group">
+                    <label>Имя персонажа:</label>
+                    <input type="text" id="char-name" placeholder="Имя вашего героя" />
+                </div>
+                
+                <div class="form-group">
+                    <label>Раса:</label>
+                    <input type="text" id="char-race" placeholder="Например: Тёмный эльф, Человек, Орк" />
+                </div>
+                
+                <div class="form-group">
+                    <label>Внешность:</label>
+                    <textarea id="char-appearance" rows="3" placeholder="Опишите внешность персонажа..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Навыки и способности:</label>
+                    <textarea id="char-skills" rows="3" placeholder="Перечислите навыки и способности..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Предыстория:</label>
+                    <textarea id="char-backstory" rows="3" placeholder="История персонажа..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Инвентарь:</label>
+                    <textarea id="char-inventory" rows="2" placeholder="Что у персонажа с собой..."></textarea>
+                </div>
+                
+                <div class="character-buttons">
+                    <button onclick="generateCharacter()" class="btn btn-secondary">🎲 Сгенерировать персонажа</button>
+                    <button onclick="saveCharacter()" class="btn btn-primary">✅ Сохранить персонажа</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Игровой экран -->
+    <div id="game-screen" class="screen">
+        <div class="game-layout">
+            <!-- Боковая панель -->
+            <div class="sidebar">
+                <div class="story-info">
+                    <h3 id="current-story-title">История</h3>
+                    <div class="chapter-progress">
+                        <span>Глава: <span id="current-chapter">1</span></span>
+                        <span>Ход: <span id="current-turn">0</span>/<span id="max-turns">10</span></span>
+                    </div>
+                </div>
+                
+                <div class="players-panel">
+                    <h4>👥 Игроки</h4>
+                    <div id="players-list" class="players-list">
+                        <!-- Игроки будут добавлены динамически -->
+                    </div>
+                </div>
+                
+                <div class="sidebar-buttons">
+                    <button onclick="showEncyclopedia()" class="btn btn-secondary">📖 Энциклопедия</button>
+                    <button onclick="showCharacterSheet()" class="btn btn-secondary">🧙 Мой персонаж</button>
+                    <button onclick="showScreen('stories-list')" class="btn btn-secondary">📚 Все истории</button>
+                    <button onclick="showScreen('main-menu')" class="btn btn-secondary">🏠 Главное меню</button>
+                </div>
+            </div>
+            
+            <!-- Основная игровая область -->
+            <div class="game-main">
+                <div id="game-log" class="game-log">
+                    <!-- История игры будет здесь -->
+                </div>
+                
+                <div class="game-input-area">
+                    <div id="waiting-indicator" class="waiting-indicator hidden">
+                        ⏳ Ожидание других игроков...
+                        <div id="waiting-players"></div>
+                    </div>
+                    
+                    <textarea id="player-action" placeholder="Опишите, что делает ваш персонаж..." rows="3"></textarea>
+                    <div class="input-buttons">
+                        <button onclick="submitAction()" class="btn btn-primary" id="submit-action-btn">📤 Отправить действие</button>
+                        <button onclick="continueChapter()" class="btn btn-secondary hidden" id="continue-chapter-btn">➡️ Продолжить приключение</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно энциклопедии -->
+    <div id="encyclopedia-modal" class="modal hidden">
+        <div class="modal-content encyclopedia-content">
+            <button onclick="closeModal('encyclopedia-modal')" class="modal-close">✕</button>
+            <h2>📖 Энциклопедия истории</h2>
+            
+            <div class="encyclopedia-tabs">
+                <button onclick="showEncyclopediaTab('characters')" class="tab-btn active" data-tab="characters">Персонажи</button>
+                <button onclick="showEncyclopediaTab('locations')" class="tab-btn" data-tab="locations">Места</button>
+                <button onclick="showEncyclopediaTab('quests')" class="tab-btn" data-tab="quests">Задания</button>
+                <button onclick="showEncyclopediaTab('enemies')" class="tab-btn" data-tab="enemies">Враги</button>
+                <button onclick="showEncyclopediaTab('items')" class="tab-btn" data-tab="items">Предметы</button>
+                <button onclick="showEncyclopediaTab('lore')" class="tab-btn" data-tab="lore">Мир</button>
+                <button onclick="showEncyclopediaTab('events')" class="tab-btn" data-tab="events">События</button>
+            </div>
+            
+            <div id="encyclopedia-body" class="encyclopedia-body">
+                <!-- Содержимое энциклопедии -->
+            </div>
+            
+            <button onclick="updateEncyclopedia()" class="btn btn-primary">🔄 Обновить энциклопедию</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно персонажа -->
+    <div id="character-modal" class="modal hidden">
+        <div class="modal-content">
+            <button onclick="closeModal('character-modal')" class="modal-close">✕</button>
+            <h2>🧙 Карточка персонажа</h2>
+            <div id="character-sheet-content">
+                <!-- Информация о персонаже -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Уведомления -->
+    <div id="notifications" class="notifications"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
